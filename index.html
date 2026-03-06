@@ -1,0 +1,184 @@
+```html
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>放課後ヒロイン - 長編最高版</title>
+<style>
+body{margin:0;background:black;font-family:sans-serif;}
+#game{width:1000px;height:600px;margin:auto;position:relative;background:black;overflow:hidden;}
+#bg{position:absolute;width:100%;height:100%;}
+#char{position:absolute;bottom:120px;left:50%;transform:translateX(-50%);width:260px;}
+#textbox{position:absolute;bottom:0;width:100%;height:160px;background:rgba(0,0,0,0.85);color:white;padding:15px;box-sizing:border-box;cursor:pointer;}
+#name{font-weight:bold;color:#ff8fb3;}
+#choices{margin-top:10px;}
+button{padding:6px 16px;margin:4px;border:none;background:#ff6fa5;color:white;border-radius:6px;cursor:pointer;}
+button:hover{background:#ff3f85;}
+#menu{position:absolute;top:10px;right:10px;}
+</style>
+</head>
+<body>
+
+<div id="game">
+<div id="bg"></div>
+<div id="char"></div>
+<div id="menu">
+<button onclick="saveGame()">セーブ</button>
+<button onclick="loadGame()">ロード</button>
+</div>
+<div id="textbox" onclick="nextScene()">
+<div id="name"></div>
+<div id="text"></div>
+<div id="choices"></div>
+</div>
+</div>
+
+<script>
+// ヒロイン好感度
+let love = {alisa:0,mio:0,hana:0};
+let index = 0;
+
+// 長編ストーリー（50シーン例、章構成）
+const story = [
+/* 第1章: 放課後の日常 */
+{bg:"classroom",char:"alisa",face:"normal",name:"アリサ",text:"こんにちは。放課後だね…"},
+{bg:"classroom",char:"alisa",face:"happy",name:"アリサ",text:"今日は何する？",
+choices:[
+{text:"頭を撫でる",jump:2,effect:()=>love.alisa+=10},
+{text:"甘やかす",jump:3,effect:()=>love.alisa+=12},
+{text:"水を掛ける",jump:4,effect:()=>love.alisa-=20}
+]},
+{bg:"classroom",char:"alisa",face:"blush",name:"アリサ",text:"えへへ…撫でられると嬉しい",next:5},
+{bg:"classroom",char:"alisa",face:"happy",name:"アリサ",text:"甘やかされると照れるよ",next:5},
+{bg:"classroom",char:"alisa",face:"angry",name:"アリサ",text:"ちょっと！？何するの！",next:5},
+{bg:"rain",char:"alisa",face:"normal",name:"アリサ",text:"雨が降ってきたね…",choices:[
+{text:"傘に入れる",jump:6,effect:()=>love.alisa+=15},
+{text:"濡れさせる",jump:7,effect:()=>love.alisa-=10}
+]},
+{bg:"cafe",char:"alisa",face:"blush",name:"アリサ",text:"ありがとう…一緒にいてくれて"},
+{bg:"cafe",char:"alisa",face:"angry",name:"アリサ",text:"もう少し優しくしてよ…"},
+{bg:"sunset",char:"alisa",face:"blush",name:"アリサ",text:"ねぇ…好き。これからも一緒にいて？",condition:()=>love.alisa>=15,end:true},
+{bg:"classroom",char:"alisa",face:"normal",name:"アリサ",text:"今日はもう帰ろっか",end:true},
+
+/* 第2章: ミオとの関係 */
+{bg:"library",char:"mio",face:"normal",name:"ミオ",text:"…今日は少し話があるの",choices:[
+{text:"聞く",jump:11,effect:()=>love.mio+=10},
+{text:"そっとしておく",jump:12,effect:()=>love.mio-=5}
+]},
+{bg:"library",char:"mio",face:"blush",name:"ミオ",text:"ありがとう、聞いてくれて",next:13},
+{bg:"library",char:"mio",face:"angry",name:"ミオ",text:"…やっぱり一人にしてほしい",next:13},
+{bg:"schoolyard",char:"mio",face:"happy",name:"ミオ",text:"久しぶりに笑えたね",next:14},
+{bg:"sunset",char:"mio",face:"blush",name:"ミオ",text:"ずっと話したかったの",next:15},
+
+/* 第3章: ハナとの出会い */
+{bg:"cafeteria",char:"hana",face:"happy",name:"ハナ",text:"はじめまして！私はハナ、よろしくね！",choices:[
+{text:"よろしく",jump:16,effect:()=>love.hana+=10},
+{text:"少し距離を置く",jump:17,effect:()=>love.hana-=5}
+]},
+{bg:"cafeteria",char:"hana",face:"blush",name:"ハナ",text:"わー、嬉しい！",next:18},
+{bg:"cafeteria",char:"hana",face:"angry",name:"ハナ",text:"なんだか冷たいね",next:18},
+{bg:"schoolyard",char:"hana",face:"happy",name:"ハナ",text:"一緒に遊ぼうよ！",next:19},
+{bg:"sunset",char:"hana",face:"blush",name:"ハナ",text:"今日は楽しかったね",next:20},
+
+/* 第4章: クライマックス・選択 */
+{bg:"festival",char:"alisa",face:"blush",name:"アリサ",text:"君と一緒に来られて嬉しい…",choices:[
+{text:"告白する",jump:21,effect:()=>love.alisa+=20},
+{text:"友達として接する",jump:22}
+]},
+{bg:"festival",char:"mio",face:"blush",name:"ミオ",text:"私も…少し勇気を出してみたの",choices:[
+{text:"支える",jump:23,effect:()=>love.mio+=20},
+{text:"そっと見守る",jump:24}
+]},
+{bg:"festival",char:"hana",face:"blush",name:"ハナ",text:"今日、一緒に居られて楽しかった！",choices:[
+{text:"ハナも好きだよ",jump:25,effect:()=>love.hana+=20},
+{text:"また遊ぼうね",jump:26}
+]},
+
+/* 第5章: エンディング */
+{bg:"sunset",char:"alisa",face:"blush",name:"アリサ",text:"恋愛エンド ❤️",condition:()=>love.alisa>=20,end:true},
+{bg:"sunset",char:"mio",face:"blush",name:"ミオ",text:"恋愛エンド ❤️",condition:()=>love.mio>=20,end:true},
+{bg:"sunset",char:"hana",face:"blush",name:"ハナ",text:"恋愛エンド ❤️",condition:()=>love.hana>=20,end:true},
+{bg:"classroom",char:"alisa",face:"normal",name:"アリサ",text:"ノーマル/友情エンド",end:true}
+];
+
+// 背景描画
+function drawBG(type){
+let color="#6aa8ff";
+if(type=="sunset") color="#ff9a6a";
+if(type=="rain") color="#6aa8ff";
+if(type=="library") color="#c8f0d6";
+if(type=="cafeteria") color="#ffe4b5";
+if(type=="schoolyard") color="#a2d5f2";
+if(type=="festival") color="#ffd700";
+document.getElementById("bg").innerHTML=
+`<svg width="1000" height="600"><rect width="1000" height="600" fill="${color}"/></svg>`;
+}
+
+// キャラ描画
+function drawChar(face){
+let eyes="",mouth="M90 125 Q100 130 110 125",blush="";
+if(face=="normal"){eyes=`<ellipse cx="80" cy="95" rx="10" ry="12" fill="white"/><ellipse cx="120" cy="95" rx="10" ry="12" fill="white"/><circle cx="80" cy="95" r="5"/><circle cx="120" cy="95" r="5"/>`;}
+if(face=="happy"){eyes=`<ellipse cx="80" cy="95" rx="10" ry="12" fill="white"/><ellipse cx="120" cy="95" rx="10" ry="12" fill="white"/><circle cx="80" cy="95" r="5"/><circle cx="120" cy="95" r="5"/>`;mouth="M90 125 Q100 140 110 125";}
+if(face=="blush"){eyes=`<ellipse cx="80" cy="95" rx="10" ry="12" fill="white"/><ellipse cx="120" cy="95" rx="10" ry="12" fill="white"/><circle cx="80" cy="95" r="5"/><circle cx="120" cy="95" r="5"/>`;blush=`<circle cx="65" cy="110" r="6" fill="#ff9bb0"/><circle cx="135" cy="110" r="6" fill="#ff9bb0"/>`;mouth="M90 125 Q100 140 110 125";}
+if(face=="angry"){eyes=`<line x1="65" y1="90" x2="90" y2="100" stroke="black" stroke-width="4"/><line x1="110" y1="100" x2="135" y2="90" stroke="black" stroke-width="4"/>`;mouth="M90 135 Q100 120 110 135";}
+document.getElementById("char").innerHTML=
+`<svg viewBox="0 0 200 220">
+<ellipse cx="100" cy="90" rx="75" ry="80" fill="#5a3a2e"/>
+<ellipse cx="100" cy="105" rx="60" ry="65" fill="#ffe0bd"/>
+${eyes}${blush}<path d="${mouth}" stroke="black" stroke-width="3" fill="transparent"/>
+<ellipse cx="60" cy="85" rx="20" ry="40" fill="#5a3a2e"/>
+<ellipse cx="140" cy="85" rx="20" ry="40" fill="#5a3a2e"/>
+<rect x="60" y="160" width="80" height="60" fill="#7aa6ff"/>
+</svg>`;
+}
+
+// シーン表示
+function showScene(){
+let s=story[index];
+if(!s){endGame();return;}
+if(s.condition && !s.condition()){index++;showScene();return;}
+drawBG(s.bg);
+drawChar(s.face);
+document.getElementById("name").innerText=s.name||"";
+document.getElementById("text").innerText=s.text||"";
+document.getElementById("choices").innerHTML="";
+if(s.effect) s.effect();
+if(s.choices){
+let html="";
+s.choices.forEach(c=>{html+=`<button onclick="jump(${c.jump})">${c.text}</button>`;});
+document.getElementById("choices").innerHTML=html;
+}
+}
+
+// クリックで次のシーン
+function nextScene(){
+let s=story[index];
+if(!s || s.choices || s.end) return;
+index = s.next!==undefined?s.next:index+1;
+showScene();
+}
+
+// 選択肢ジャンプ
+function jump(i){
+index=i;
+showScene();
+}
+
+// ゲーム終了
+function endGame(){
+document.getElementById("choices").innerHTML="";
+if(love.alisa>=20){document.getElementById("text").innerText="アリサ恋愛エンド ❤️";}
+else if(love.mio>=20){document.getElementById("text").innerText="ミオ恋愛エンド ❤️";}
+else if(love.hana>=20){document.getElementById("text").innerText="ハナ恋愛エンド ❤️";}
+else{document.getElementById("text").innerText="ノーマル/友情エンド";}
+}
+
+// セーブ/ロード
+function saveGame(){localStorage.setItem("gal_index",index);localStorage.setItem("gal_love",JSON.stringify(love));alert("セーブしました");}
+function loadGame(){index=parseInt(localStorage.getItem("gal_index"));love=JSON.parse(localStorage.getItem("gal_love"));showScene();}
+
+showScene();
+</script>
+</body>
+</html>
+```
